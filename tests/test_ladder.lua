@@ -685,6 +685,30 @@ assert(Ladder.Option(ectx, scope, scopeRec, 60, 75), "... and with one it's an o
 local sapper, sapperRec = spellNamed(eng, "Goblin Sapper Charge")
 assert(sapperRec.spec == 20222 and not Ladder.LearnWay(ectx, sapper, sapperRec),
     "Engineering: Goblin Sapper Charge needs Goblin Engineering (its trainers teach only goblin engineers)")
+-- a reagent the step makes itself earns skill of its own, so it goes first even when its points don't cover the whole
+-- stretch: at 125 a Heavy Dynamite step makes 2 Heavy Blasting Powder a craft, each a sure point. The powder step is
+-- cut where the powder that step needed takes the skill, so the dynamite comes back right after it.
+do
+    local powderPrices = { [2838] = { 0, 370, 370, 461 }, [2592] = { 0, 175, 175, 500 }, -- stone, linen
+                           [4377] = { 0, 443, 443, 461 }, [4378] = { 0, 800, 800, 3 } }  -- powder, dynamite
+    local qp = ns.Prices.Make({ faction = "H", auctionDB = function(item) return powderPrices[item] end })
+    local trained = {}
+    for spell, rec in pairs(eng.recipes) do if rec.learn <= 125 then trained[spell] = true end end
+    local lp = Ladder.Build(eng, { skill = 125, maxSkill = 225, target = 300, faction = "H", level = 40,
+        known = trained, owned = { [4377] = 20 } }, qp, { vendorOnly = true })
+    local crafted = {}
+    for _, s in ipairs(lp.steps) do
+        if s.kind == "craft" and not s.tool then crafted[#crafted + 1] = s end
+        if s.buy and s.buy[4377] then
+            assert(not s.buy[4377].make, ("%s at %d makes its own Heavy Blasting Powder, for no skill")
+                :format(eng.recipes[s.recipe].name, s.from))
+        end
+    end
+    assert(crafted[1] and crafted[1].recipe == 3945,
+        "Engineering: the Heavy Blasting Powder a Heavy Dynamite step would make is the step before it")
+    assert(crafted[2] and crafted[2].recipe == 3946 and crafted[2].from == crafted[1].to,
+        "... and the dynamite follows it, from the skill the powder reached")
+end
 
 -- Tailoring: a second version of a recipe that nothing teaches (Season of Discovery's) is left out, as AllTheThings
 -- doesn't list it; one with a cooldown isn't for leveling; a recipe everyone knows from the start makes what later

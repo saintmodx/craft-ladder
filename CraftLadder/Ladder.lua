@@ -372,18 +372,19 @@ end
 -- step asks for take Tailoring from 1 to 50 by themselves, and the plan counted none of it - it sent the player off to
 -- make them and then, those points in hand, dropped the recipe they were for. So the reagent becomes the step: its own
 -- option already prices that stretch, what it makes stays in the bags for later, and the recipe comes after, from the
--- skill it really starts at. Returns that option, or nil: when the reagent's points don't cover this stretch the
--- recipe stays unless making the reagent is no dearer a point, since a few made reagents can't be worth a whole
--- stretch of them. Smelting earns Mining, not this profession: that stays as it is.
+-- skill it really starts at. Returns that option and the skill the reagents this step needs reach by themselves: the
+-- step is cut there, so a recipe that needs a few of a dear reagent doesn't turn into a whole stretch of it, and the
+-- recipe comes back right after. Smelting earns Mining, not this profession: that stays as it is.
 local function makerFirst(ctx, data, options, chosen, skill, limit)
     local _, buy = ingredients(ctx, data.recipes[chosen.recipe], chosen.crafts)
     for _, b in pairs(buy) do
         local rec = b.make and not b.make.mining and data.recipes[b.make.spell]
         if rec and Ladder.Color(rec.colors, skill) ~= "grey" then
-            local points = reach(rec.colors, skill, b.make.crafts, limit) - skill
-            for _, o in ipairs(options) do
-                if o ~= chosen and o.recipe == b.make.spell and o.score
-                    and (points >= chosen.to - skill or o.score <= chosen.score) then return o end
+            local reached = reach(rec.colors, skill, b.make.crafts, limit)
+            if reached > skill then -- not even one point: the recipe stays
+                for _, o in ipairs(options) do
+                    if o ~= chosen and o.recipe == b.make.spell and o.score then return o, reached end
+                end
             end
         end
     end
@@ -676,10 +677,13 @@ local function buildOnce(data, state, quote, opts, sunk)
             local chosen = options[1]
             -- a reagent this step would make earns skill of its own: it becomes the step instead (see makerFirst),
             -- and so does what that one makes, down to MAKE_DEPTH
+            local madeFirst, madeTo -- the reagent put first, and how far the ones this step needs carry the skill
             for _ = 1, MAKE_DEPTH do
-                local first = chosen and chosen.score and makerFirst(ctx, data, options, chosen, skill, limit)
+                if not (chosen and chosen.score) then break end
+                local first, reached = makerFirst(ctx, data, options, chosen, skill, limit)
                 if not first then break end
-                chosen = first
+                chosen, madeFirst = first, first
+                madeTo = madeTo and min(madeTo, reached) or reached
             end
             if chosen and chosen ~= options[1] then -- the plan's own first option: the card and the step read it so
                 for i, o in ipairs(options) do
@@ -727,6 +731,7 @@ local function buildOnce(data, state, quote, opts, sunk)
             if not listed then shown[#shown + 1] = chosen end
 
             local to = min(chosen.to, stop)
+            if chosen == madeFirst then to = min(to, madeTo) end
             -- the held recipe keeps the step it was shown for, no further: its stretch can be longer than the one the
             -- player saw, and that would swallow the step after it (the row would vanish under them)
             if heldTo and chosen.recipe == opts.sticky.recipe then to = min(to, heldTo) end

@@ -3,6 +3,16 @@
 What's new in Craft Ladder, newest first. The format follows [Keep a Changelog](https://keepachangelog.com), the
 version numbers [Semantic Versioning](https://semver.org).
 
+## Unreleased
+
+### Fixed
+
+- A reagent a step makes for itself is now crafted first, even when it doesn't skill you through the whole step. At
+  Engineering 125 the plan showed Heavy Dynamite 125 - 130 and had you make the Heavy Blasting Powder for it inside
+  that step, where every powder is a sure skill-up it counted for nothing. The powder is now the step before it, no
+  further than the powder that step needs carries you, and the recipe it was for follows from the skill you really
+  start it at.
+
 ## 1.12.2 - 2026-11-26
 
 ### Changed

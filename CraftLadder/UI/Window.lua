@@ -127,6 +127,10 @@ local cache = {}
 local version, bagsVersion = 0, 0
 local settingsOpen = false -- the header's Settings button: its menu instead of the card, until it's clicked again
 local drawnScan -- the scan the ladder drawn was priced with
+-- A name coloured by what it makes needs the game's item data, which it loads when asked and answers a moment later:
+-- pending = this draw met an item it doesn't know yet, redraw = a redraw is already on its way, rounds = how many
+-- times this profession has waited (ten at most, a second apart).
+local itemsPending, itemsRedraw, itemRounds = false, false, 0
 
 -- When AuctionDB last scanned, or nil.
 local function lastScan() return select(2, ns.Prices.Source()) end
@@ -493,11 +497,33 @@ local function favorSub(step, rec, state)
             or L["level %d (you %d)"]:format(step.level, state.level))
 end
 
+-- An item's quality colour (green, blue, purple), or nil for a common one and while the game hasn't loaded it yet.
+-- An item it doesn't know is asked for and remembered: Window.Refresh draws the names again once it answers.
+local function qualityColor(item)
+    local q = C_Item and C_Item.GetItemQualityByID and C_Item.GetItemQualityByID(item)
+    if not q then
+        itemsPending = true
+        if C_Item and C_Item.RequestLoadItemDataByID then C_Item.RequestLoadItemDataByID(item) end
+        return nil
+    end
+    local c = q > 1 and ITEM_QUALITY_COLORS and ITEM_QUALITY_COLORS[q]
+    return c and { c.r, c.g, c.b } or nil
+end
+
+-- What a recipe's name is coloured with, in a row and in its card: red while your skill (or the level its rank asks)
+-- can't reach it, else its skill-up colour at your skill, white once grey. A profession you haven't got reaches
+-- nothing, so red would be every row there: what it makes is coloured by its quality instead, as the game does it.
+local function nameColor(step, rec, color)
+    if ladder and ladder.state.maxSkill == 0 and not ladder.account and rec.makes then
+        return qualityColor(rec.makes) or C.text
+    end
+    return step.needSkill and C.bad or color ~= "grey" and STEP_COLOR[color] or C.text
+end
+
 -- A dish's colour in Food (the row's name, the card's title): its skill-up colour at your skill, as Gold's rows (grey,
 -- no skill-up: white); red while your skill can't learn it yet.
 local function foodColor(step, rec, skill)
-    local color = ns.Ladder.Color(rec.colors, skill)
-    return step.needSkill and C.bad or color ~= "grey" and STEP_COLOR[color] or C.text
+    return nameColor(step, rec, ns.Ladder.Color(rec.colors, skill))
 end
 
 local function fillRow(row, step, index)
@@ -562,8 +588,7 @@ local function fillRow(row, step, index)
         local rec = prof.recipes[step.recipe]
         row.icon:SetTexture(UI.ItemIcon(rec.makes))
         row.name:SetText(ns.Describe.RecipeName(step.recipe, rec))
-        -- red for what your skill (or the level its rank asks) can't reach yet; else the skill-up colour, grey white
-        UI.SetColor(row.name, step.needSkill and C.bad or step.color ~= "grey" and STEP_COLOR[step.color] or C.text)
+        UI.SetColor(row.name, nameColor(step, rec, step.color))
         row.sub:SetText(L["%s%s, %s%s%s%s%s%s"]:format(step.made > 1 and ("makes " .. step.made .. ", ") or "",
             ns.Money(step.back / step.made) .. " each", step.vendor and "at a vendor" or (step.listed .. " listed"),
             learnIcon(step.learn), -- a recipe to learn first: its card says how
@@ -576,7 +601,7 @@ local function fillRow(row, step, index)
         local rec = prof.recipes[step.recipe]
         row.icon:SetTexture(UI.ItemIcon(rec.makes))
         row.name:SetText(rec.name)
-        UI.SetColor(row.name, step.needSkill and C.bad or step.color ~= "grey" and STEP_COLOR[step.color] or C.text)
+        UI.SetColor(row.name, nameColor(step, rec, step.color))
         row.sub:SetText(("%d | make %s, buy %s%s%s"):format(step.from,
             step.cost and ns.Money(step.cost) or "-", step.price and ns.Money(step.price) or "-",
             step.made > 1 and (", makes " .. step.made) or "", learnIcon(step.learn)))
@@ -835,7 +860,8 @@ end
 Window.Shared = { W = W, DETAIL_CW = DETAIL_CW, LIST_W = LIST_W, CARD_MIN_CW = CARD_MIN_CW, MENU_W = MENU_W, STEP_COLOR = STEP_COLOR, BAG_ICON = BAG_ICON,
                   RANK_ICON = RANK_ICON, craftsWord = craftsWord, wait = wait, recipeIcon = recipeIcon,
                   toolUsers = toolUsers, gather = gather, duration = duration, barsText = barsText,
-                  useLevel = useLevel, favorSub = favorSub, foodColor = foodColor, MODE_TIPS = MODE_TIPS,
+                  useLevel = useLevel, favorSub = favorSub, foodColor = foodColor, nameColor = nameColor,
+                  MODE_TIPS = MODE_TIPS,
                   signed = signed }
 
 renderDetail = function() ns.Cards.Render(frame, ladder, lookup, prof, selected) end
@@ -916,11 +942,17 @@ local function renderHeader()
     fitBar(bar)
 end
 
+-- A profession the character hasn't got has no skill to show: renderBar hides the bar and its rank names, and the
+-- list starts where they were. Lockpicking's cap is the level x 5, so its bar stands whether it's learned or not.
+local function noSkillBar()
+    return ladder.state.maxSkill == 0 and not prof.levelCaps and not ladder.account
+end
+
 -- The list as wide as the window for a specialization's steps (UI/SpecPanel.lua; no card then), or the ladder's.
 local function widenList(wide)
     local list = frame.list
     list:ClearAllPoints()
-    list:SetPoint("TOPLEFT", LEFT, -130)
+    list:SetPoint("TOPLEFT", LEFT, noSkillBar() and -92 or -130)
     list:SetPoint("BOTTOMLEFT", LEFT, 42)
     if wide then list:SetPoint("BOTTOMRIGHT", -12, 42) else list:SetWidth(listWidth()) end
     frame.split:SetShown(not wide) -- the Specialization view has no card to give room to
@@ -1014,6 +1046,8 @@ end
 
 local function renderBar()
     local bar, state = frame.bar, ladder.state
+    bar:SetShown(not noSkillBar())
+    if noSkillBar() then return end -- nothing to draw on it: widenList has given the list its room
     local width = bar:GetWidth()
     if width <= 0 then width = frame:GetWidth() - LEFT - 24 end
     local function x(skill) return math.max(0, math.min(1, skill / 300)) * width end
@@ -1149,6 +1183,10 @@ local function renderFooter()
     elseif #ladder.steps > 0 and ladder.steps[1].kind == "profit" then
         local best = 0 -- the best you can make now: what's still above your skill doesn't count here
         for _, s in ipairs(ladder.steps) do if not s.needSkill then best = math.max(best, s.profit) end end
+        -- a profession you haven't got: nothing can be made now, so this is the best it earns once levelled
+        if best == 0 then
+            for _, s in ipairs(ladder.steps) do best = math.max(best, s.profit) end
+        end
         text = L["%s%d at the auction house; the best +%s a craft"]:format(ladder.vendorRows > 0
             and (ladder.vendorRows .. " sell to a vendor, ") or "", #ladder.steps - ladder.vendorRows, ns.Money(best))
     elseif #ladder.steps > 0 and ladder.nodes then
@@ -1452,7 +1490,7 @@ local function build()
     settings.tooltip = { L["Settings"], L["Which auction house addon the prices are read from, and which of its listed" ..
         " prices an ingredient costs."] }
     frame.settingsButton = settings
-    ns.Menu.Build(frame) -- the menu (left)
+    ns.Menu.Build(frame, zoom) -- the menu (left)
     ns.Chars.Build(frame) -- the account's characters (left of the window)
     -- a character with no profession at all: this instead of the ladder
     local idle = CreateFrame("Frame", nil, frame)
@@ -1872,6 +1910,7 @@ function Window.Refresh(cached)
     -- picked another recipe for it): the same place
     local row = savedRow()
     if row then selected = row elseif prof ~= shownProf then selected = 1 end
+    if prof ~= shownProf then itemRounds = 0 end -- another profession: its items get their own tries
     shownProf = prof
     if selected > #ladder.steps then selected = math.max(1, #ladder.steps) end
     -- no profession and none opened (/craft <profession> opens one to plan): the idle screen
@@ -1888,6 +1927,7 @@ function Window.Refresh(cached)
         frame.settingsButton:Hide()
         return
     end
+    itemsPending = false -- what this draw misses, for the redraw below
     renderHeader()
     local spec = ns.Player.Prof(prof).specView and prof.specGuides ~= nil
     renderRange(spec) -- before the bar: its ranks' names plan to their end only while the range shows
@@ -1911,6 +1951,15 @@ function Window.Refresh(cached)
     renderList()
     if not settings then renderDetail() end
     renderFooter()
+    -- a name whose item the game hadn't loaded yet is drawn again a second later, until it answers (ten times at
+    -- most). Only drawn: the ladder comes from the cache, nothing is calculated again.
+    if itemsPending and not itemsRedraw and itemRounds < 10 then
+        itemsRedraw, itemRounds = true, itemRounds + 1
+        C_Timer.After(1, function()
+            itemsRedraw = false
+            if frame:IsShown() then Window.Refresh(true) end
+        end)
+    end
 end
 
 function Window.Toggle()

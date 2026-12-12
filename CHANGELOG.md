@@ -3,6 +3,29 @@
 What's new in Craft Ladder, newest first. The format follows [Keep a Changelog](https://keepachangelog.com), the
 version numbers [Semantic Versioning](https://semver.org).
 
+## Unreleased
+
+### Added
+
+- The menu now has an **Other** heading at the end of your professions: click it to list the crafting professions
+  this character doesn't have. Open any of them to see what levelling it from nothing to 300 would cost, the
+  trainer's fees for the ranks included, what it sells to vendors and at the auction house, and what it is cheaper
+  to craft than to buy. The list stays folded until you open it, and the menu scrolls when it gets long. There's no
+  skill bar over the list for them - there's no skill yet - so the plan starts higher up. What they make is named in
+  its quality's colour (green, blue, purple) instead of the red that would mark every row as above your skill, and
+  their cards leave out what you already know: the skill a recipe asks, the tool you haven't got, and the Craft bar.
+- **Profit** for a profession you haven't got lists what it earns anyway: every recipe that pays at the auction
+  house, each with the skill it asks. Before, the tab was empty for them - nothing can be made at no skill.
+- Profit now lists the recipes that need a tool only the profession itself makes: Alchemy's transmutes (Arcanite
+  Bar and the elementals), Engineering's Arclight Spanner and Gyromatic Micro-Adjustor recipes, Enchanting's rods.
+  They were missing until you had the tool in your bags. The row says how long the recipe's cooldown is, and the
+  card says which tool you still need.
+
+### Fixed
+
+- A profession you haven't got: clicking a row now opens its card (how to learn the rank, what a craft earns).
+  Every row showed "No Alchemy yet" instead.
+
 ## 1.12.3 - 2026-12-01
 
 ### Fixed

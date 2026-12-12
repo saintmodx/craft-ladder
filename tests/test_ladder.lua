@@ -808,6 +808,15 @@ for _, r in ipairs(groups.steps) do order[#order + 1] = r.recipe .. (r.vendor an
 check("Gold: two at a vendor (A and B), then two at the auction house (A and C)", groups.vendorRows, 2)
 assert(groups.steps[1].color == "orange", "Gold: a row says the recipe's colour at your skill (orange at 5)")
 assert(table.concat(order, " ") == "1v 2v 1a 3a", "... in this order, the best first in each: " .. table.concat(order, " "))
+-- Gold for a profession the character hasn't got (maxSkill 0): it can make nothing yet, so the auction house group
+-- lists the recipes all the same, each with the skill it asks - otherwise the mode would have nothing in it
+do -- a block of its own: the main chunk is at Lua's 200 locals
+    local none = Ladder.Profits(twoGroups, { skill = 0, maxSkill = 0, faction = "H", known = {}, owned = {} }, q2g, {})
+    local noneOrder = {}
+    for _, r in ipairs(none.steps) do noneOrder[#noneOrder + 1] = r.recipe .. (r.vendor and "v" or "a") end
+    assert(table.concat(noneOrder, " ") == "1v 2v 1a 3a" and none.vendorRows == 2 and none.steps[3].needSkill == 1,
+        "Gold without the profession: " .. table.concat(noneOrder, " "))
+end
 
 -- Merchant's Favor recipes: known (and how many the bags allow), learnable now, skill or level too low; by skill
 local fv = ns.Favor.Recipes({ recipes = {

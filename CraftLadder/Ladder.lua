@@ -107,12 +107,22 @@ local MAKE_DEPTH = 3
 
 -- Whether the character has (or can buy) the tools a recipe needs: one only a recipe makes (an Arclight Spanner)
 -- counts once the ladder has made it.
-local function hasTools(ctx, rec)
+-- canMake: a tool the profession makes itself counts as had (Gold, where a transmute is worth listing even before
+-- you have the Philosopher's Stone for it: the row says you still need one).
+local function hasTools(ctx, rec, canMake)
     for _, kind in ipairs(rec.tools or {}) do
         local tk = ctx.toolKinds[kind]
-        if tk and not tk.buy and not ctx.hasTool[kind] then return false end
+        if tk and not tk.buy and not ctx.hasTool[kind] and not (canMake and tk.make) then return false end
     end
     return true
+end
+
+-- The tool a recipe needs that the character hasn't got, or nil: its name, for the row that says so.
+local function missingTool(ctx, rec)
+    for _, kind in ipairs(rec.tools or {}) do
+        local tk = ctx.toolKinds[kind]
+        if tk and not ctx.hasTool[kind] then return tk.name end
+    end
 end
 
 -- Who can make an item for this character now, or nil: a recipe of the profession that it knows (or the ladder has
@@ -852,13 +862,15 @@ end
 -- what the character owns counts at its price too: it could sell it instead. A recipe it doesn't know yet says after
 -- how many crafts it pays back. The vendor group also holds what the character can't make yet, after what it can
 -- (needSkill, needLevel): a vendor buys any number, so those are what to level towards. The auction house group
--- stays what it can make now.
+-- stays what it can make now, unless the character hasn't got the profession at all (maxSkill 0): then it holds
+-- every recipe, each with the skill it asks, so the mode says what learning the profession would earn.
 -- Returns { from, to, mode = "gold", steps = the vendor rows then the auction house rows, best first in each,
 -- vendorRows = how many of them are first }; a row: { kind = "profit", recipe, crafts = 1, canCook = crafts the bags
 -- allow, made, buy, matCost, learn,
 -- sale, profit, cost, back, listed, payback = crafts that pay the recipe back, cooldown, vendor = in the first group,
 -- color = the recipe's colour at the character's skill (grey: no skill-up), needSkill = the skill it asks when above
--- the character's, needLevel = the level the rank that would raise the cap to it asks }.
+-- the character's, needLevel = the level the rank that would raise the cap to it asks, needTool = the name of a tool
+-- it needs that the character hasn't got }.
 function Ladder.Profits(data, state, quote, opts)
     local ctx = newContext(data, state, quote, opts or {})
     -- the level a recipe above the character's cap really asks: the rank that would raise the cap to it
@@ -883,13 +895,16 @@ function Ladder.Profits(data, state, quote, opts)
                             back = sale.total, listed = listed, cooldown = rec.cooldown, vendor = list == vendorRows or nil,
                             color = Ladder.Color(rec.colors, ctx.skill),
                             needSkill = needSkill, needLevel = needSkill and levelFor(rec) or nil,
+                            needTool = missingTool(ctx, rec),
                             payback = way.cost > 0 and math.ceil(way.cost / profit) or nil }
     end
     for spell, rec in pairs(data.recipes) do
         -- above the character's skill: still listed, to level towards. learnWay is asked without the skill then, or
         -- a trainer who teaches it only from a higher skill would drop the recipe altogether.
         local soon = rec.learn > ctx.skill and rec.learn or nil
-        local way = rec.makes and not ctx.toolRecipes[spell] and hasTools(ctx, rec)
+        -- the tool a transmute (or an Arclight Spanner recipe) needs is one the profession makes itself: the row is
+        -- listed without it, saying what it still needs
+        local way = rec.makes and not ctx.toolRecipes[spell] and hasTools(ctx, rec, true)
             and learnWay(ctx, spell, rec, not soon and ctx.skill or nil) -- an enchantment makes nothing to sell
         if way and way.cost > 0 and rec.item and (owned[rec.item] or 0) > 0 then
             way = { kind = "owned", cost = 0, item = rec.item }
@@ -904,9 +919,15 @@ function Ladder.Profits(data, state, quote, opts)
                     { ah = 0, ahEach = 0, vendor = made, vendorEach = vendorEach, total = vendorEach * made },
                     e and e.qty, soon)
             end
-            if not soon and e and e.qty and e.qty >= 5 then
+            -- The auction house group is what the character can make now - except for a profession it hasn't got at
+            -- all, where that is nothing: the mode would stay empty, so every recipe is listed with the skill it
+            -- asks (needSkill), which is what says whether learning the profession is worth it.
+            local ahSoon = (state.maxSkill or 0) == 0 and soon or nil
+            if (not soon or ahSoon) and e and e.qty and e.qty >= 5 then
                 local sale = resale(ctx, rec.makes, made, {})
-                if sale.ah > 0 and sale.total > matCost then add(ahRows, spell, rec, way, made, matCost, buy, sale, e.qty) end
+                if sale.ah > 0 and sale.total > matCost then
+                    add(ahRows, spell, rec, way, made, matCost, buy, sale, e.qty, ahSoon)
+                end
             end
         end
     end

@@ -27,6 +27,13 @@ local frame, ladder, lookup, prof, selected
 -- "Cooks" / "Makes"
 local function Verbs() return (prof.verb:gsub("^%l", string.upper)) .. "s" end
 
+-- A profession the character hasn't got (the menu's OTHER): every recipe is above its skill and no tool of it is in
+-- its bags, so the notes that say so are on every row and say nothing - the card is about what the profession would
+-- earn. The account's Disenchant is not one: its state is the best Enchanting's, whoever has it.
+local function notLearned()
+    return ladder.state.maxSkill == 0 and not ladder.account
+end
+
 -- What a vendor really asked for an item, if you've been there.
 local function realPrice(item)
     local real = ns.Prices.Real()
@@ -571,8 +578,9 @@ local function craftWhenOpen(bar)
 end
 
 local function craftBar(step, rec)
-    if prof.kind or ns.Player.viewing then return end -- gathering and Lockpicking: nothing to craft here; nor for
-                                                      -- another character
+    -- gathering and Lockpicking: nothing to craft here; nor for another character, nor for a profession you haven't
+    -- got (the bar could only tell you to learn the recipe first)
+    if prof.kind or ns.Player.viewing or notLearned() then return end
     local bar = frame.detail.craft
     bar:SetWidth(CW)
     bar.note:SetWidth(math.max(60, CW - 196)) -- right of the box and the Craft button
@@ -840,14 +848,13 @@ end
 local function profitDetail(step)
     local rec = prof.recipes[step.recipe]
     local sale = step.sale
-    headline(UI.ItemIcon(rec.makes), ns.Describe.RecipeName(step.recipe, rec), step.needSkill and C.bad
-            or step.color ~= "grey" and STEP_COLOR[step.color] or C.text,
+    headline(UI.ItemIcon(rec.makes), ns.Describe.RecipeName(step.recipe, rec), S.nameColor(step, rec, step.color),
         (L["One craft%s costs about %s and sells for about %s: %s+%s|r"]):format(
             step.made > 1 and (L[" (makes %d)"]):format(step.made) or "", ns.Money(step.cost), ns.Money(sale.total),
             hex(C.good), ns.Money(step.profit)),
         step.vendor and L["Sold to a vendor: vendors buy any number."] or
             (L["%d listed at the auction house now: sell a few at a time."]):format(step.listed))
-    if step.needSkill then
+    if step.needSkill and not notLearned() then
         line((L["Making it needs %s %d, and yours is %d%s. It's here to level towards."]):format(prof.name,
             step.needSkill, ladder.state.skill, step.needLevel and ((L["; the rank that lifts your cap to it asks" ..
                 " level %d, and you're %d"]):format(step.needLevel, ladder.state.level)) or ""), C.bad)
@@ -859,6 +866,10 @@ local function profitDetail(step)
     recipeNotes(rec, step.learn)
     if step.cooldown then
         line((L["Once in %s: the recipe has a cooldown."]):format(wait(step.cooldown)), C.warn)
+    end
+    if step.needTool and not notLearned() then
+        line((L["It needs a %s in your bags, and you have none: %s makes it itself."]):format(step.needTool,
+            prof.name), C.warn)
     end
 
     oneCraft(step, rec)
@@ -887,8 +898,7 @@ local function buyDetail(step)
     else
         verdict, color = L["The same either way at today's prices."], C.muted
     end
-    headline(UI.ItemIcon(rec.makes), ns.Describe.RecipeName(step.recipe, rec), step.needSkill and C.bad
-            or step.color ~= "grey" and STEP_COLOR[step.color] or C.text,
+    headline(UI.ItemIcon(rec.makes), ns.Describe.RecipeName(step.recipe, rec), S.nameColor(step, rec, step.color),
         verdict,
         (L["Make %s, buy %s%s"]):format(step.cost and ns.Money(step.cost) or "?",
             step.price and ns.Money(step.price) or "?",
@@ -903,7 +913,7 @@ local function buyDetail(step)
     elseif step.listed then
         line((L["%d listed at the auction house now."]):format(step.listed), C.muted)
     end
-    if step.needSkill then
+    if step.needSkill and not notLearned() then
         line((L["Making it needs %s %d, and yours is %d."]):format(prof.name, step.needSkill,
             ladder.state.skill), C.bad)
     end
@@ -1053,7 +1063,7 @@ local function foodDetail(step)
         line(rec.item and L["Nobody sells its recipe now: look for it at the auction house."]
             or L["No way to learn it for you now (a holiday's, or the other side's)."], C.bad)
     end
-    if step.needSkill then
+    if step.needSkill and not notLearned() then
         line((L["Learned at %s %d; you have %d."]):format(prof.name, step.needSkill, state.skill), C.bad)
     end
     oneCraft(step, rec, marketBuy(rec))
@@ -1686,9 +1696,10 @@ local function renderDetail()
         favorDetail(step)
     elseif selected == 0 and prof.doors then
         locksDetail()
-    -- Lockpicking's ladder starts with learning Pick Lock; the account's Disenchant doesn't: its rows stand without
-    -- an Enchanting of your own, each saying what it would need
-    elseif state.maxSkill == 0 and not prof.levelCaps and not ladder.account then
+    -- A profession you haven't got, with no row picked: the rows themselves have their own cards (the way to 300,
+    -- what it earns), so this is only what's left when there are none. Lockpicking's ladder starts with learning
+    -- Pick Lock; the account's Disenchant stands without an Enchanting of your own, each row saying what it needs.
+    elseif not step and state.maxSkill == 0 and not prof.levelCaps and not ladder.account then
         headline(prof.icon, (L["No %s yet"]):format(prof.name), C.gold,
             (L["Any %s trainer teaches Apprentice %s."]):format(prof.name, prof.name), "")
     elseif not step and ladder.account then

@@ -1442,10 +1442,40 @@ fx.engineering.skill, fx.engineering.maxSkill = 38, 75
 mock.fire("SKILL_LINES_CHANGED")
 mock.click(tab("firstaid"))
 
--- a profession the character hasn't got: shown (to plan it), but not in the menu
+-- a profession the character hasn't got: shown (to plan it), in the menu under OTHER, which starts folded
 SlashCmdList.CRAFTLADDER("tailoring")
-expect("/craft tailoring: its ladder, no menu entry", not tab("tailoring"):IsShown()
+expect("/craft tailoring: its ladder, and its entry stays visible under a folded OTHER",
+    tab("tailoring"):IsShown() and frame.menu.other:IsShown()
     and strip(frame.subtitle.text) == "No Tailoring yet" and #rows() > 0)
+expect("... the other professions it hasn't got stay folded away", not tab("alchemy"):IsShown()
+    and not tab("enchanting"):IsShown())
+mock.click(frame.menu.other)
+expect("... OTHER clicked: the crafting ones are listed, each as not learned, no gathering profession among them",
+    ns.db.otherProfs and tab("alchemy"):IsShown() and strip(tab("alchemy").skill.text) == "not learned"
+    and not tab("herbalism"):IsShown() and not tab("skinning"):IsShown())
+mock.click(frame.menu.other)
+expect("... clicked again: folded away", not ns.db.otherProfs and not tab("alchemy"):IsShown())
+-- Profit on a profession you haven't got: every recipe is above your skill, so red would say nothing - the names
+-- take the item's quality colour, and the card drops the notes that only repeat "you haven't got the profession"
+C_Item.GetItemQualityByID, ITEM_QUALITY_COLORS = function() return 3 end, { [3] = { r = 0, g = 0.44, b = 0.87 } }
+mock.click(frame.list.modes[2]) -- Profit
+expect("Profit without the profession: the names take the item's quality colour, not red", #rows() > 0
+    and rows()[1].name.color[1] == 0 and rows()[1].name.color[3] == 0.87)
+mock.click(rows()[1])
+expect("... and the card drops the skill note, the tool note and the Craft bar",
+    not frame.detail.craft:IsShown() and not lines():find("Making it needs")
+    and not lines():find("in your bags, and you have none"))
+-- the game loads an item's quality a moment after it's asked for, so the names are drawn again when it answers
+C_Item.GetItemQualityByID = function() return nil end
+local timers = #mock.timers
+ns.Window.Refresh()
+expect("... an item the game hasn't loaded yet: a plain name, and one redraw queued for it",
+    #mock.timers == timers + 1 and rows()[1].name.color[1] == ns.UI.C.text[1])
+C_Item.GetItemQualityByID = function() return 3 end
+table.remove(mock.timers)() -- the redraw that draw asked for, and no other timer
+expect("... the colour is there once the game answers", rows()[1].name.color[3] == 0.87)
+C_Item.GetItemQualityByID, ITEM_QUALITY_COLORS = nil, nil
+ns.Player.Prof(ns.TAILORING).mode = nil
 mock.click(tab("firstaid"))
 -- Tailoring at 103 of 150 (Ho's): the same card and modes as the other crafting professions that sell
 fx.tailoring.skill, fx.tailoring.maxSkill = 103, 150
@@ -1960,8 +1990,22 @@ SlashCmdList.CRAFTLADDER("")
 -- no First Aid at all
 fx.firstaid.skill, fx.firstaid.maxSkill = 0, 0
 SlashCmdList.CRAFTLADDER("first aid")
-expect("no First Aid: says how to learn it", strip(frame.detail.head.title.text) == "No First Aid yet"
+-- the first row is the rank to learn, and its card says how: the "No First Aid yet" headline is what's left when a
+-- mode has no rows at all
+mock.click(rows()[1])
+expect("no First Aid: the ladder starts with learning Apprentice, and that row's card says how",
+    rows()[1].step.kind == "rank" and strip(frame.detail.head.title.text) == "Learn Apprentice First Aid"
     and strip(frame.subtitle.text) == "No First Aid yet")
+expect("... the skill bar is gone, and the list takes its place", not frame.bar:IsShown()
+    and frame.list.points.TOPLEFT[3] == -92)
+fx.firstaid.skill, fx.firstaid.maxSkill = 60, 150
+mock.fire("SKILL_LINES_CHANGED")
+mock.runTimers() -- the window waits 2 seconds after an event before it draws again
+expect("... with First Aid again: the bar is back and the list sits under it", frame.bar:IsShown()
+    and frame.list.points.TOPLEFT[3] == -130)
+fx.firstaid.skill, fx.firstaid.maxSkill = 0, 0
+mock.fire("SKILL_LINES_CHANGED")
+mock.runTimers()
 
 SlashCmdList.CRAFTLADDER("status")
 expect("status reports both professions and the calculation time", said("First Aid: data") and said("Last calculation"))

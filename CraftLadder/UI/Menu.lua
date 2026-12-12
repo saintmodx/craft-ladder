@@ -1,6 +1,8 @@
 -- Craft Ladder: the main window's menu (left): the character's professions by group (main, secondary, a rogue's
--- class skills), each with its skill (the bar: the way to 300); after them Disenchant (the account's, what's worth
--- disenchanting), and at the bottom Camp (the buffs a campfire gives).
+-- class skills), each with its skill (the bar: the way to 300); then OTHER, the crafting professions it doesn't
+-- have, folded away under a heading you click (ns.db.otherProfs); after them Disenchant (the account's, what's worth
+-- disenchanting), and at the bottom Camp (the buffs a campfire gives). The groups scroll: all of them at once don't
+-- fit the smallest window.
 -- UI/Window.lua builds it and draws it again.
 local _, ns = ...
 local UI = ns.UI
@@ -70,13 +72,24 @@ local function makeMenuEntry(parent, data)
 end
 
 -- Shows the professions the character has (a rogue's class skills even before learning them), by group, the one
--- shown picked. Returns how many it shows.
+-- shown picked, then the ones it doesn't have under OTHER. Returns how many it shows.
 function Menu.Render(frame, prof)
     local menu, me = frame.menu, ns.Player.Snap()
     local class = me and me.class or UnitClass and select(2, UnitClass("player"))
     for _, h in ipairs(menu.heads) do h:Hide() end
     for _, e in ipairs(menu.entries) do e:Hide() end
+    menu.other:Hide()
     local y, n = -10, 0
+    local function place(e, skill, maxSkill)
+        e:SetPoint("TOPLEFT", 6, y)
+        e:Show()
+        e.skill:SetText(maxSkill > 0 and ("%d / %d"):format(skill, maxSkill) or L["not learned"])
+        e.fill:SetWidth(math.max(1, ENTRY_BAR * math.min(skill, 300) / 300))
+        e.fill:SetShown(skill > 0)
+        e.active = e.data == prof
+        paintEntry(e)
+        y = y - 44
+    end
     for g, group in ipairs(MENU_GROUPS) do
         local first = true
         for _, e in ipairs(menu.entries) do
@@ -88,17 +101,32 @@ function Menu.Render(frame, prof)
                     menu.heads[g]:Show()
                     y, first = y - 16, false
                 end
-                e:SetPoint("TOPLEFT", 6, y)
-                e:Show()
-                e.skill:SetText(maxSkill > 0 and ("%d / %d"):format(skill, maxSkill) or L["not learned"])
-                e.fill:SetWidth(math.max(1, ENTRY_BAR * math.min(skill, 300) / 300))
-                e.fill:SetShown(skill > 0)
-                e.active = e.data == prof
-                paintEntry(e)
-                y, n = y - 44, n + 1
+                place(e, skill, maxSkill)
+                n = n + 1 -- only what it has: with none, Window shows the idle screen instead of a ladder
             end
         end
         if not first then y = y - 8 end
+    end
+    -- OTHER: the crafting professions the character doesn't have, so their ladder says what levelling one would
+    -- cost (resale: what it makes is sold). The gathering ones are left out - their ladder is where to go, not what
+    -- to spend - and so is another class's (a rogue's Lockpicking and Poisons), which it can never learn.
+    local others = {}
+    for _, e in ipairs(menu.entries) do
+        if e.data.resale and e.data.class == nil and select(2, ns.Player.Skill(e.data)) == 0 then
+            others[#others + 1] = e
+        end
+    end
+    if #others > 0 then
+        local open = ns.db.otherProfs
+        menu.other.label:SetText((open and "- " or "+ ") .. L["OTHER"]) -- here: the language can change
+        menu.other:SetPoint("TOPLEFT", 12, y)
+        menu.other:Show()
+        y = y - 16
+        -- folded, the one you opened yourself stays visible (/craft <profession> or a click): it is the picked row
+        for _, e in ipairs(others) do
+            if open or e.data.key == ns.Player.Saved().tab then place(e, 0, 0) end
+        end
+        y = y - 8
     end
     -- Disenchant, after the professions: the whole account's, and there without an enchanter too - every row then
     -- says what Enchanting it needs, which is what makes learning it worth it
@@ -108,6 +136,7 @@ function Menu.Render(frame, prof)
     menu.de:SetPoint("TOPLEFT", 6, y)
     menu.de.active = ns.Player.Saved().tab == "disenchant" and not me
     paintEntry(menu.de)
+    menu.scroll:SetContentHeight(-y + 50) -- Disenchant's own height and a little air under it
     menu.camp.active = ns.Player.Saved().tab == "camp" and not me
     menu.camp:SetShown(not me) -- Camp reads your bags and level: not for another character
     paintEntry(menu.camp)
@@ -115,19 +144,47 @@ function Menu.Render(frame, prof)
 end
 
 -- The menu (left) in the window: an entry per profession, a heading per group (Menu.Render shows the character's).
-function Menu.Build(frame)
+-- zoom: Ctrl + the wheel scales the window instead of scrolling the menu (Window's).
+function Menu.Build(frame, zoom)
     local menu = CreateFrame("Frame", nil, frame)
     menu:SetPoint("TOPLEFT", 12, -66)
     menu:SetPoint("BOTTOMLEFT", 12, 42)
     menu:SetWidth(MENU_W)
     UI.Panel(menu, C.panel, C.edge, 8)
+    -- the groups scroll: thirteen professions and Disenchant don't fit the smallest window. Camp isn't in there, it
+    -- stays at the menu's bottom.
+    menu.scroll = UI.Scroll(menu)
+    menu.scroll.onCtrlWheel = zoom
+    menu.scroll:SetPoint("TOPLEFT", 0, -2)
+    menu.scroll:SetPoint("BOTTOMRIGHT", -3, 50)
+    local page = menu.scroll.child
     menu.entries, menu.heads = {}, {}
-    for i, data in ipairs(ns.Professions) do menu.entries[i] = makeMenuEntry(menu, data) end
+    for i, data in ipairs(ns.Professions) do menu.entries[i] = makeMenuEntry(page, data) end
     for i in ipairs(MENU_GROUPS) do
-        menu.heads[i] = UI.Label(menu, 10, C.muted) -- Menu.Render puts the words in: the language can change
+        menu.heads[i] = UI.Label(page, 10, C.muted) -- Menu.Render puts the words in: the language can change
     end
+    -- OTHER's heading is a button: it folds the professions the character doesn't have away, and they start folded
+    local other = CreateFrame("Button", nil, page)
+    other:SetSize(MENU_W - 24, 14)
+    other.label = UI.Label(other, 10, C.muted)
+    other.label:SetPoint("LEFT")
+    other.tooltip = { L["OTHER"], L["The crafting professions this character doesn't have. Open one to see what" ..
+        " levelling it to 300 from nothing would cost, the trainer's fees for the ranks included, and what it sells."] }
+    other:SetScript("OnEnter", function(self)
+        UI.SetColor(self.label, C.gold)
+        UI.Tooltip(self, self.tooltip)
+    end)
+    other:SetScript("OnLeave", function(self)
+        UI.SetColor(self.label, C.muted)
+        UI.HideTooltip()
+    end)
+    other:SetScript("OnClick", function()
+        ns.db.otherProfs = not ns.db.otherProfs or nil
+        Window.Refresh(true)
+    end)
+    menu.other = other
     -- Disenchant, after the last profession (Menu.Render places it): no skill of its own, the account's view
-    local de = makeMenuEntry(menu, { name = "Disenchant", icon = "Interface\\Icons\\INV_Enchant_Disenchant" })
+    local de = makeMenuEntry(page, { name = "Disenchant", icon = "Interface\\Icons\\INV_Enchant_Disenchant" })
     de.bar:Hide()
     de.fill:Hide()
     de.skill:SetText("")

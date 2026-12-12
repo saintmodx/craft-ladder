@@ -72,7 +72,13 @@ function Methods:GetHeight() return self.height end
 function Methods:GetFrameLevel() return self.level end
 function Methods:SetFrameLevel(l) self.level = l end
 function Methods:GetPoint() return "CENTER", nil, "CENTER", 0, 0 end
-function Methods:SetPoint(...) self.point = { ... } end -- the last anchor, for tests that check a layout
+-- the last anchor, and one per anchor name (self.points.TOPLEFT), for tests that check a layout
+function Methods:SetPoint(...)
+    self.point = { ... }
+    if type(self.points) ~= "table" then self.points = {} end -- a field it hasn't got reads as a no-op method
+    self.points[self.point[1]] = self.point
+end
+function Methods:ClearAllPoints() self.point, self.points = nil, nil end
 function Methods:IsMouseOver() return false end
 function Methods:IsEnabled() return not self.disabled end
 function Methods:Enable() self.disabled = false end

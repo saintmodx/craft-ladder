@@ -372,6 +372,11 @@ ns.Locales.ruRU = {
     ["PROFESSIONS"] = "ПРОФЕССИИ",
     ["SECONDARY"] = "ВТОРОСТЕПЕННЫЕ",
     ["CLASS"] = "КЛАССОВЫЕ",
+    ["OTHER"] = "ОСТАЛЬНЫЕ",
+    ["The crafting professions this character doesn't have. Open one to see what levelling it to 300 from nothing" ..
+        " would cost, the trainer's fees for the ranks included, and what it sells."] =
+        "Крафтовые профессии, которых у этого персонажа нет. Откройте любую, чтобы увидеть, сколько будет стоить" ..
+            " прокачка с нуля до 300, с платой тренеру за ранги, и что она продаёт.",
 
     -- the modes over the list, and what each one plans (the names the tooltips use)
     ["Vendor sales"] = "Торговцу",
@@ -588,6 +593,8 @@ ns.Locales.ruRU = {
     ["craft"] = "создание",
     ["crafts"] = "созданий",
     ["Once in %s: the recipe has a cooldown."] = "Раз в %s: у рецепта кулдаун.",
+    ["It needs a %s in your bags, and you have none: %s makes it itself."] =
+        "Нужен предмет «%s» в сумках, а его у вас нет: %s делает его сама.",
     ["You have %s: counted at their price too, since you could sell them."] = "У вас есть %s: они тоже" ..
         " посчитаны по цене, ведь их можно продать.",
     ["Profit: what a vendor pays, less the ingredients at today's prices. How many you can make, the auction" ..

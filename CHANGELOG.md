@@ -3,6 +3,17 @@
 What's new in Craft Ladder, newest first. The format follows [Keep a Changelog](https://keepachangelog.com), the
 version numbers [Semantic Versioning](https://semver.org).
 
+## Unreleased
+
+### Changed
+
+- Data rebuilt from the 1.60.1.71346 client. Clams and soups now say what eating them gives, so Cooking's Food
+  lists them: Boiled Clams, Clam Chowder, Undermine Clam Chowder and Clam Linguine; Murloc Fin Soup gives 3 Stamina
+  and Goblin Deviled Clams 5 Stamina (no Spirit). Skywall Souffle and Pincer Bites take Mild Spices instead of
+  Simple Flour, and the Souffle one Small Egg instead of two. SAF-T Tabs and SAF-T Copper Bomb take Linen Cloth,
+  not a Linen Cloak. Lich's Index Finger, Golem Heart, Maker's Spark, Essence of Anarchy, Undeath Engine and
+  Bottled Screams sell to a vendor for 50s, not 2g 50s, so what the recipes around them earn has changed.
+
 ## 1.13.0 - 2026-12-12
 
 ### Added

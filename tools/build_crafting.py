@@ -468,8 +468,11 @@ def main():
         mats = {}
         for i in range(8):
             reagent = int(reagents[spell]["Reagent_%d" % i])
-            if reagent:
-                mats[reagent] = int(reagents[spell]["ReagentCount_%d" % i])
+            need = int(reagents[spell]["ReagentCount_%d" % i])
+            # since build 1.60.2 some slots name a reagent but ask 0 of it (Greater Astral Essence in 18 Tailoring
+            # recipes): nothing is consumed, so it is no ingredient of ours
+            if reagent and need > 0:
+                mats[reagent] = need
                 item_name(reagent)
         rec.update(learn=learn, colors=[learn, yellow, (yellow + grey) // 2, grey])
         if item:

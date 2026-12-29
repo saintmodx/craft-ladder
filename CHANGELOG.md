@@ -3,6 +3,18 @@
 What's new in Craft Ladder, newest first. The format follows [Keep a Changelog](https://keepachangelog.com), the
 version numbers [Semantic Versioning](https://semver.org).
 
+## Unreleased
+
+### Changed
+
+- Data rebuilt from the 1.60.2.71567 client. Forever cut what many recipes take: 102 Tailoring recipes, 36
+  Leatherworking, 33 Blacksmithing, 27 Alchemy, 19 Enchanting and 6 Engineering now ask fewer reagents (mostly half
+  as many, say 4 bolts instead of 8), so those ladders cost less. Six new recipes at 300, one a profession, learned
+  from a plan: Blessed Moonwell Water, Dark Iron Brazier, Wisplight Lantern, Moongazer's Lens, Drums of Glory and
+  Shroud of Stars. Stealthman 52 takes Thorium Widgets, Illusion Dust and Dense Blasting Powder instead of its old
+  six reagents; Unsanctified Grenade takes a Thorium Bar instead of an Enchanted Thorium Bar; Torbernite and
+  Marefoil are no longer counted as always sold by vendors, and Hyjal Berries cost 1s there, not 1s 50c.
+
 ## 1.14.0 - 2026-12-29
 
 ### Added

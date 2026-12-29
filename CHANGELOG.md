@@ -5,6 +5,12 @@ version numbers [Semantic Versioning](https://semver.org).
 
 ## Unreleased
 
+### Fixed
+
+- The scroll bar can be dragged. Grab the thin line on the right of any list - the ladder, a step's card, the menu,
+  the auction house tab - and it scrolls with the mouse, instead of the wheel being the only way; it turns gold while
+  the mouse is on it.
+
 ### Changed
 
 - Data rebuilt from the 1.60.2.71567 client. Forever cut what many recipes take: 102 Tailoring recipes, 36

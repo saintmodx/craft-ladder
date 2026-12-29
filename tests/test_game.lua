@@ -629,6 +629,29 @@ ns.Window.Refresh()
 char().prof.cooking.mode = nil
 ns.Window.Refresh()
 
+-- the scroll bar is dragged, not only turned with the wheel
+do
+    local sc, was = frame.list.scroll, frame.list.scroll:GetHeight()
+    sc:SetHeight(200)
+    sc:SetContentHeight(600) -- three times the view: the bar shows and has 133 of room for 400 of list
+    sc:SetVerticalScroll(0)
+    expect("the scroll bar shows while the content is taller than the view", sc.bar:IsShown())
+    mock.cursor = { 0, 500 }
+    sc.bar.scripts.OnMouseDown(sc.bar)
+    mock.cursor = { 0, 450 } -- 50 down the screen
+    sc.bar.scripts.OnUpdate(sc.bar)
+    local at = sc:GetVerticalScroll()
+    expect("... dragged 50 down: the list follows by that share of its length", math.abs(at - 150) < 0.5)
+    mock.cursor = { 0, 100 } -- past the bottom: it stops at the end
+    sc.bar.scripts.OnUpdate(sc.bar)
+    expect("... and never past the end", sc:GetVerticalScroll() == 400)
+    sc.bar.scripts.OnMouseUp(sc.bar)
+    expect("... let go, it stops following the mouse", sc.bar:GetScript("OnUpdate") == nil)
+    sc:SetHeight(was)
+    sc:ScrollToTop()
+    ns.Window.Refresh()
+end
+
 -- Master Chef (a Legacy perk, Cooking only) at rank 3: a craft makes 30% more on average, so a step sells more back
 do
     local function back()

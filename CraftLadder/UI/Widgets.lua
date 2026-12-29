@@ -324,9 +324,17 @@ function UI.Scroll(parent)
     child:SetSize(1, 1)
     sf:SetScrollChild(child)
     sf.child = child
-    sf.bar = sf:CreateTexture(nil, "OVERLAY")
-    sf.bar:SetWidth(3)
-    sf.bar:SetColorTexture(C.edge[1], C.edge[2], C.edge[3], 1)
+    -- a button, not a plain texture: it can be grabbed and dragged, and it is wider than the line it draws so
+    -- there is something to grab
+    sf.bar = CreateFrame("Button", nil, sf)
+    sf.bar:SetWidth(8)
+    sf.bar:SetFrameLevel(sf:GetFrameLevel() + 10) -- over the rows, wherever they reach the right edge
+    local line = sf.bar:CreateTexture(nil, "OVERLAY")
+    line:SetPoint("TOPRIGHT")
+    line:SetPoint("BOTTOMRIGHT")
+    line:SetWidth(3)
+    local function paint(c) line:SetColorTexture(c[1], c[2], c[3], 1) end
+    paint(C.edge)
     local function update()
         local view, content = sf:GetHeight(), child:GetHeight()
         local max = math.max(0, content - view)
@@ -344,6 +352,26 @@ function UI.Scroll(parent)
         if self.onCtrlWheel and self.onCtrlWheel(delta) then return end -- Ctrl + wheel scales the window instead
         self:SetVerticalScroll(math.max(0, self:GetVerticalScroll() - delta * 40))
         update()
+    end)
+    -- dragging the bar: the list moves as far as the content is taller than the view, over the room the bar has
+    sf.bar:SetScript("OnEnter", function() paint(C.gold) end)
+    sf.bar:SetScript("OnLeave", function(self) if not self:GetScript("OnUpdate") then paint(C.edge) end end)
+    sf.bar:SetScript("OnMouseDown", function(self)
+        local _, y = GetCursorPosition()
+        self.from, self.at = y / sf:GetEffectiveScale(), sf:GetVerticalScroll()
+        paint(C.gold)
+        self:SetScript("OnUpdate", function(s)
+            local max, room = math.max(0, child:GetHeight() - sf:GetHeight()), sf:GetHeight() - s:GetHeight()
+            if max <= 0 or room <= 0 then return end
+            local _, now = GetCursorPosition()
+            local moved = s.from - now / sf:GetEffectiveScale() -- down the screen is down the list
+            sf:SetVerticalScroll(math.max(0, math.min(max, s.at + moved * max / room)))
+            update()
+        end)
+    end)
+    sf.bar:SetScript("OnMouseUp", function(self)
+        self:SetScript("OnUpdate", nil)
+        if not self:IsMouseOver() then paint(C.edge) end
     end)
     sf:SetScript("OnSizeChanged", function(self, w) child:SetWidth(w); update() end)
     function sf:SetContentHeight(h) child:SetHeight(math.max(1, h)); update() end

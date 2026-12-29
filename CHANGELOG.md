@@ -3,6 +3,14 @@
 What's new in Craft Ladder, newest first. The format follows [Keep a Changelog](https://keepachangelog.com), the
 version numbers [Semantic Versioning](https://semver.org).
 
+## Unreleased
+
+### Added
+
+- **Master Chef**: the Legacy perk's extra cooking results are counted. Cooking's ladder sells more back, what Gold
+  and Buy or craft say a craft is worth goes by what it really makes, and a card's headline ends with your rank,
+  ", Master Chef 3/5: +30%".
+
 ## 1.13.1 - 2026-12-12
 
 ### Changed

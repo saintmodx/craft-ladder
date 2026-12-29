@@ -133,6 +133,7 @@ function ns.Calculate(data)
     local start = debugprofilestop()
     local state = ns.Player.State(data)
     ns.Ladder.overtime = state.overtime
+    ns.Ladder.masterChef = data.key == "cooking" and state.masterChef or 0 -- the perk is Cooking's alone
     local quote, lookup = ns.Prices.ForGame()
     local saved = ns.Player.Prof(data)
     -- recipes you picked: forget the ones for stretches you've levelled past

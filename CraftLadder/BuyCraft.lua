@@ -32,8 +32,9 @@ function BuyCraft.Rows(base)
     for spell, rec in pairs(data.recipes or {}) do
         if rec.makes then
             local made = rec.yield or 1
+            local expect = ns.Ladder.Made(rec) -- Master Chef's extra results: buying as much costs that much more
             local cost, buy, missing = ns.Ladder.Ingredients(ctx, rec, 1)
-            local price, e = ctx.quote(rec.makes, made, 0)
+            local price, e = ctx.quote(rec.makes, expect, 0)
             local known = ctx.known[spell] or nil
             local row = { kind = "buycraft", recipe = spell, known = known, from = rec.learn, to = rec.learn,
                           crafts = 1, made = made, buy = buy, missing = missing,
@@ -47,7 +48,7 @@ function BuyCraft.Rows(base)
                           find = ns.Describe.Searchable(spell, rec) }
             if row.cost and row.price then
                 row.diff = row.cost - row.price
-                row.each = row.diff / made
+                row.each = row.diff / expect
             end
             rows[#rows + 1] = row
         end

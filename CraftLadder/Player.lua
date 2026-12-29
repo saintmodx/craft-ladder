@@ -266,6 +266,16 @@ function Player.Overtime(live)
     return node and node.activeRank or 0
 end
 
+-- Master Chef's rank, 0 - 5: a Legacy perk (the same tree, node 110289), 10% chance of an extra result a rank from a
+-- cooking recipe. Read as Working Overtime is.
+function Player.MasterChef(live)
+    local me = not live and Player.Snap()
+    if me then return me.masterChef or 0 end
+    local config = C_Traits and C_Traits.GetConfigIDByTreeID(1187)
+    local node = config and C_Traits.GetNodeInfo(config, 110289)
+    return node and node.activeRank or 0
+end
+
 -- The ladder goes to 300 (unless a range is picked, ns.Calculate): the professions end there, and planning only to
 -- the rank's cap would miss recipes bought for later anyway.
 function Player.State(data)
@@ -278,13 +288,14 @@ function Player.State(data)
     end
     if me then
         return {
-            specs = specs, overtime = me.overtime or 0, skill = skill, maxSkill = maxSkill, target = 300,
+            specs = specs, overtime = me.overtime or 0, masterChef = me.masterChef or 0,
+            skill = skill, maxSkill = maxSkill, target = 300,
             faction = me.faction, level = me.level, class = me.class, known = Player.Known(data), owned = owned,
             inBank = inBank, equipped = me.equipped,
         }
     end
     return {
-        specs = specs, overtime = Player.Overtime(),
+        specs = specs, overtime = Player.Overtime(), masterChef = Player.MasterChef(),
         skill = skill, maxSkill = maxSkill, target = 300,
         faction = UnitFactionGroup("player") == "Alliance" and "A" or "H",
         level = UnitLevel("player"), class = select(2, UnitClass("player")), -- "WARRIOR": Cooking's food for it
@@ -352,7 +363,8 @@ function Player.Snapshot()
         name = name, surname = surname, realm = GetRealmName(), seen = time(),
         faction = UnitFactionGroup("player") == "Alliance" and "A" or "H",
         level = UnitLevel("player"), class = select(2, UnitClass("player")), race = select(2, UnitRace("player")),
-        skills = skills, specs = specs, quests = quests, overtime = Player.Overtime(true), bags = bagItems(),
+        skills = skills, specs = specs, quests = quests, overtime = Player.Overtime(true),
+        masterChef = Player.MasterChef(true), bags = bagItems(),
         bank = old and old.bank, -- the bank's last closing (Player.BankSnapshot)
         equipped = GetInventoryItemID and GetInventoryItemID("player", INVSLOT_MAINHAND or 16) or nil,
     }

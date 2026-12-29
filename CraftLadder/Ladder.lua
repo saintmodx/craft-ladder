@@ -32,6 +32,12 @@ end
 Ladder.overtime = 0
 function Ladder.Bonus() return 0.04 * Ladder.overtime end
 
+-- The character's Master Chef rank (a Legacy perk), set by ns.Calculate for Cooking only, 0 for every other
+-- profession: each rank gives a cooking recipe a 10% chance of an extra result, so a craft makes that much more on
+-- average. Made is fractional on purpose (1.3 dishes a craft): what a craft is worth, not what it drops.
+Ladder.masterChef = 0
+function Ladder.Made(rec) return (rec.yield or 1) * (1 + 0.1 * Ladder.masterChef) end
+
 -- Chance that one craft gives a skill point: sure while orange, then falling in a straight line to 0 at grey
 -- (the usual Classic rule; real crafting is luck, so craft counts are estimates), plus Working Overtime's.
 function Ladder.Chance(colors, skill)
@@ -242,7 +248,7 @@ end
 -- them for later recipes: a grinding stone).
 local function backFor(ctx, rec, crafts)
     if not ctx.resale or not rec.makes or ctx.makers[rec.makes] then return 0 end -- an enchantment makes nothing
-    return resale(ctx, rec.makes, crafts * (rec.yield or 1), ctx.sold).total
+    return resale(ctx, rec.makes, crafts * Ladder.Made(rec), ctx.sold).total
 end
 
 -- One recipe as an option at skill `skill`: it runs until it changes colour tier (orange/yellow until green,
@@ -584,7 +590,7 @@ local function craftStep(ctx, data, chosen, skill, to, shown, first)
     end
     spend(ctx, buy, step)
     ctx.learned[chosen.recipe] = ctx.learned[chosen.recipe] or skill
-    local made = crafts * (rec.yield or 1)
+    local made = crafts * Ladder.Made(rec)
     if chosen.tool then
         ctx.hasTool[chosen.tool] = true
     elseif ctx.makers[rec.makes] then
@@ -890,6 +896,7 @@ function Ladder.Profits(data, state, quote, opts)
         local profit = sale.total - matCost
         local _, canCook = haveCrafts({ owned = owned, vendor = ctx.vendor, faction = ctx.faction }, rec) -- the bags'
         list[#list + 1] = { kind = "profit", recipe = spell, from = ctx.skill, to = ctx.skill, crafts = 1, made = made,
+                            expect = Ladder.Made(rec), -- what a craft really makes, Master Chef counted: the money
                             canCook = canCook,
                             buy = buy, matCost = matCost, learn = way, sale = sale, profit = profit, cost = matCost,
                             back = sale.total, listed = listed, cooldown = rec.cooldown, vendor = list == vendorRows or nil,
@@ -912,11 +919,14 @@ function Ladder.Profits(data, state, quote, opts)
         local matCost, buy, missing
         if way then matCost, buy, missing = ingredients(ctx, rec, 1) end
         if way and not missing then
+            -- made is what the recipe says a craft makes (what the row shows); expect counts Master Chef's extra
+            -- results too, and that is what the gold works out from
             local made, vendorEach = rec.yield or 1, ctx.sell[rec.makes] or 0
+            local expect = Ladder.Made(rec)
             local _, e = quote(rec.makes, 1, 0, true)
-            if vendorEach * made > matCost then
+            if vendorEach * expect > matCost then
                 add(vendorRows, spell, rec, way, made, matCost, buy,
-                    { ah = 0, ahEach = 0, vendor = made, vendorEach = vendorEach, total = vendorEach * made },
+                    { ah = 0, ahEach = 0, vendor = expect, vendorEach = vendorEach, total = vendorEach * expect },
                     e and e.qty, soon)
             end
             -- The auction house group is what the character can make now - except for a profession it hasn't got at
@@ -924,7 +934,7 @@ function Ladder.Profits(data, state, quote, opts)
             -- asks (needSkill), which is what says whether learning the profession is worth it.
             local ahSoon = (state.maxSkill or 0) == 0 and soon or nil
             if (not soon or ahSoon) and e and e.qty and e.qty >= 5 then
-                local sale = resale(ctx, rec.makes, made, {})
+                local sale = resale(ctx, rec.makes, expect, {})
                 if sale.ah > 0 and sale.total > matCost then
                     add(ahRows, spell, rec, way, made, matCost, buy, sale, e.qty, ahSoon)
                 end
@@ -997,7 +1007,7 @@ function Ladder.Food(data, state, quote, opts)
                                     later = (rec.eat or 0) > (state.level or 60) or nil, from = ctx.skill, to = ctx.skill,
                                     learn = learn,
                                     needSkill = rec.learn > ctx.skill and rec.learn or nil,
-                                    cost = not missing and matCost / (rec.yield or 1) or nil, buy = buy,
+                                    cost = not missing and matCost / Ladder.Made(rec) or nil, buy = buy,
                                     ah = (quote(rec.makes, 1, 0, true)) }
             end
         end

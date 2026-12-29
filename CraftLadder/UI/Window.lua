@@ -590,7 +590,8 @@ local function fillRow(row, step, index)
         row.name:SetText(ns.Describe.RecipeName(step.recipe, rec))
         UI.SetColor(row.name, nameColor(step, rec, step.color))
         row.sub:SetText(L["%s%s, %s%s%s%s%s%s"]:format(step.made > 1 and ("makes " .. step.made .. ", ") or "",
-            ns.Money(step.back / step.made) .. " each", step.vendor and "at a vendor" or (step.listed .. " listed"),
+            ns.Money(step.back / (step.expect or step.made)) .. " each",
+            step.vendor and "at a vendor" or (step.listed .. " listed"),
             learnIcon(step.learn), -- a recipe to learn first: its card says how
             turnsAt(rec.colors, ladder.state.skill), -- when it stops giving points
             step.needSkill and (" - " .. hex(C.bad) .. "skill " .. step.needSkill

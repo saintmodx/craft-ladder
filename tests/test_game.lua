@@ -629,6 +629,27 @@ ns.Window.Refresh()
 char().prof.cooking.mode = nil
 ns.Window.Refresh()
 
+-- Master Chef (a Legacy perk, Cooking only) at rank 3: a craft makes 30% more on average, so a step sells more back
+do
+    local function back()
+        local n = 0
+        for _, r in ipairs(rows()) do n = n + (r.step.back or 0) end
+        return n
+    end
+    local before = back()
+    C_Traits = { GetConfigIDByTreeID = function(tree) return tree == 1187 and 7 or nil end,
+                 GetNodeInfo = function(config, node)
+                     return config == 7 and node == 110289 and { activeRank = 3 } or nil
+                 end }
+    mock.fire("TRAIT_CONFIG_UPDATED"); mock.runTimers()
+    expect("Master Chef 3/5: the cooking ladder sells more back", ns.Ladder.masterChef == 3 and back() > before)
+    expect("... the card's headline says so, after the colours", clickFirstCraft()
+        and strip(frame.detail.head.line2.text):find("grey %d+, Master Chef 3/5: %+30%%$"))
+    C_Traits = nil
+    mock.fire("TRAIT_CONFIG_UPDATED"); mock.runTimers()
+    expect("... gone with the perk", ns.Ladder.masterChef == 0 and back() == before)
+end
+
 -- Merchant's Favor recipes
 mock.click(frame.favor)
 expect("favor setting saved", CraftLadderDB.favor == true)

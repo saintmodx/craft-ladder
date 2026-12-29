@@ -815,7 +815,7 @@ local function craftDetail(step)
     for item in pairs(step.buy) do items[#items + 1] = item end
     table.sort(items)
     for _, item in ipairs(items) do itemRow(item, step.buy[item]) end
-    local made = math.floor(step.crafts * (rec.yield or 1) + 0.5)
+    local made = math.floor(step.crafts * ns.Ladder.Made(rec) + 0.5) -- Master Chef's extra results counted in
     sellLines(rec, made, (L["%d sell for "]):format(made))
     line(L["Craft counts are estimates: skill-ups are luck once a recipe is yellow."], C.muted)
 
@@ -1754,6 +1754,12 @@ local function renderDetail()
         and (step.kind == "craft" or step.kind == "mine" or step.kind == "fish") then
         local fs = step.kind == "craft" and d.head.line2 or d.head.line1
         fs:SetText(fs:GetText() .. (L[", Working Overtime %d/5: +%d%%"]):format(state.overtime, 4 * state.overtime))
+    end
+    -- Master Chef (Cooking only) changes what a craft makes, so it goes on the steps whose numbers come from that
+    if step and (state.masterChef or 0) > 0 and prof.key == "cooking"
+        and (step.kind == "craft" or step.kind == "profit" or step.kind == "buycraft" or step.kind == "food") then
+        d.head.line2:SetText(d.head.line2:GetText()
+            .. (L[", Master Chef %d/5: +%d%%"]):format(state.masterChef, 10 * state.masterChef))
     end
     d.scroll:SetContentHeight(y + 8)
     d.scroll:ScrollToTop()

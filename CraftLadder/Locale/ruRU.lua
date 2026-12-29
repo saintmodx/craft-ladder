@@ -901,6 +901,7 @@ ns.Locales.ruRU = {
     ["You've reached %d %s."] = "Вы достигли %d в навыке %s.",
     ["No recipe found for your skill."] = "Для вашего навыка рецепт не найден.",
     [", Working Overtime %d/5: +%d%%"] = ", «Сверхурочная работа» %d/5: +%d%%",
+    [", Master Chef %d/5: +%d%%"] = ", «Шеф-повар» %d/5: +%d%%",
 
     -- what the data itself says on a rank card (Professions.lua, Data/*.lua)
     ["Your class quests at 16"] = "Ваши классовые задания на 16 ур.",
